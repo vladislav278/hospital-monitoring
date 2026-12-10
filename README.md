@@ -13,20 +13,81 @@
 `api` стартует только после того, как `db` пройдёт healthcheck, и сам применяет
 миграции Django. Весь стенд поднимается одной командой.
 
-## Требования
+## Что нужно в любом случае
 
-- Docker Engine 24+ с Compose v2 или Docker Desktop.
-- Свободные порты `8000` и `5432`.
-- На Linux после установки Docker нужно добавить пользователя в группу:
+- Git;
+- свободные порты `8000` и `5432`;
+- 1–3 минуты на первый запуск: Docker скачает PostgreSQL и соберёт образ.
+
+Дальше выбери свою платформу.
+
+## Windows
+
+1. Установи [Docker Desktop](https://docs.docker.com/desktop/) и [Git для Windows](https://git-scm.com/download/win).
+2. Запусти Docker Desktop и дождись статуса **Running**. Docker должен работать в фоне.
+3. Открой PowerShell и проверь, что команды доступны:
+
+```powershell
+docker --version
+docker compose version
+```
+
+4. Клонируй репозиторий и подними стенд:
+
+```powershell
+git clone https://github.com/vladislav278/hospital-monitoring.git
+cd hospital-monitoring
+docker compose up --build
+```
+
+Первый запуск занимает 1–3 минуты. Когда в логах появится `Starting gunicorn`,
+стенд готов.
+
+5. В другом окне PowerShell проверь приложение:
+
+```powershell
+curl.exe -fsS http://localhost:8000/healthz
+```
+
+Если `curl.exe` не работает, используй:
+
+```powershell
+Invoke-RestMethod http://localhost:8000/healthz
+```
+
+Ожидаемый ответ:
+
+```json
+{"status": "ok", "service": "hospital-monitoring-api"}
+```
+
+## Linux
+
+1. Установи Docker Engine и Compose plugin: [инструкция Docker](https://docs.docker.com/engine/install/).
+   Для Arch/CachyOS:
+
+```bash
+sudo pacman -S --needed docker docker-compose docker-buildx
+sudo systemctl enable --now docker
+```
+
+2. Добавь пользователя в группу `docker` и перезайди в систему:
 
 ```bash
 sudo usermod -aG docker "$USER"
 ```
 
-После этого перезайти в систему, иначе будет `permission denied` при обращении
-к Docker.
+Можно не перезаходить, а выполнить `newgrp docker` в текущем терминале.
 
-## Запуск
+3. Проверь Docker:
+
+```bash
+docker --version
+docker compose version
+docker info
+```
+
+4. Клонируй репозиторий и подними стенд:
 
 ```bash
 git clone https://github.com/vladislav278/hospital-monitoring.git
@@ -34,17 +95,7 @@ cd hospital-monitoring
 docker compose up --build
 ```
 
-Первый запуск занимает 1–3 минуты: скачивается PostgreSQL, собирается образ
-приложения и ставятся Python-зависимости. Когда в логах появится
-`Starting gunicorn`, можно проверять.
-
-Если нужен запуск в фоне:
-
-```bash
-docker compose up --build -d
-```
-
-## Проверка живости
+5. В другом терминале проверь приложение:
 
 ```bash
 curl -fsS http://localhost:8000/healthz
@@ -56,7 +107,17 @@ curl -fsS http://localhost:8000/healthz
 {"status": "ok", "service": "hospital-monitoring-api"}
 ```
 
-Проверка готовности вместе с базой:
+## Проверка готовности
+
+Когда приложение уже запущено, проверь связку с базой.
+
+Windows PowerShell:
+
+```powershell
+curl.exe -fsS http://localhost:8000/readyz
+```
+
+Linux:
 
 ```bash
 curl -fsS http://localhost:8000/readyz
@@ -76,15 +137,18 @@ docker compose ps
 
 Оба контейнера должны быть в статусе `healthy`.
 
-Если `curl` в Windows PowerShell ведёт себя странно, используйте `curl.exe` или
-`Invoke-RestMethod http://localhost:8000/healthz`.
-
 ## Остановка
 
 ```bash
 docker compose down       # остановить, данные БД останутся
 docker compose down -v    # остановить и удалить базу
 docker compose logs -f    # смотреть логи
+```
+
+Если нужен запуск в фоне:
+
+```bash
+docker compose up --build -d
 ```
 
 ## Настройки
@@ -113,10 +177,11 @@ docs/                 # правила веток и текст для сдач�
 
 ## Если что-то не работает
 
-- `Cannot connect to the Docker daemon` — Docker не запущен.
-- `permission denied ... docker.sock` — пользователь не в группе `docker`.
+- `docker: command not found` на Windows — Docker Desktop не установлен или не запущен.
+- `permission denied ... docker.sock` на Linux — пользователь не в группе `docker`.
 - `port is already allocated` — порты заняты, поменяйте их в `.env`.
 - Контейнер `api` падает — посмотрите `docker compose logs api`.
+- Docker Desktop долго запускается — дождитесь статуса Running и попробуйте снова.
 
 ## Ветки
 
